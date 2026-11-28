@@ -1,0 +1,496 @@
+-- =====================================================
+-- COMPLETE DATABASE STRUCTURE FOR FLAVORFUSION AI
+-- =====================================================
+
+CREATE DATABASE IF NOT EXISTS flavorfusion_db;
+USE flavorfusion_db;
+
+-- =====================================================
+-- CORE TABLES
+-- =====================================================
+
+-- Users table
+CREATE TABLE users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    full_name VARCHAR(100),
+    avatar_url VARCHAR(255),
+    bio TEXT,
+    dietary_preferences JSON,
+    allergies JSON,
+    theme_preference ENUM('light', 'dark', 'auto') DEFAULT 'auto',
+    remember_token VARCHAR(255) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- Categories table
+CREATE TABLE categories (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(50) UNIQUE NOT NULL,
+    description TEXT,
+    icon VARCHAR(50),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Recipes table
+CREATE TABLE recipes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(200) NOT NULL,
+    description TEXT,
+    instructions TEXT NOT NULL,
+    prep_time INT DEFAULT 0,
+    cook_time INT DEFAULT 0,
+    total_time INT DEFAULT 0,
+    servings INT DEFAULT 4,
+    difficulty ENUM('Easy', 'Medium', 'Hard') DEFAULT 'Medium',
+    category_id INT,
+    author_id INT,
+    image_url VARCHAR(255),
+    video_url VARCHAR(255),
+    is_public BOOLEAN DEFAULT TRUE,
+    views INT DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
+    FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_title (title),
+    INDEX idx_author (author_id),
+    INDEX idx_category (category_id)
+);
+
+-- Ingredients table
+CREATE TABLE ingredients (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) UNIQUE NOT NULL,
+    description TEXT,
+    category VARCHAR(50),
+    unit_type ENUM('weight', 'volume', 'count', 'other') DEFAULT 'other',
+    average_price DECIMAL(10,2),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_name (name),
+    INDEX idx_category (category)
+);
+
+-- Recipe Ingredients junction table
+CREATE TABLE recipe_ingredients (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    recipe_id INT NOT NULL,
+    ingredient_id INT NOT NULL,
+    quantity DECIMAL(10,2) NOT NULL,
+    unit VARCHAR(20) NOT NULL,
+    notes VARCHAR(255),
+    optional BOOLEAN DEFAULT FALSE,
+    display_order INT DEFAULT 0,
+    FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE,
+    FOREIGN KEY (ingredient_id) REFERENCES ingredients(id) ON DELETE CASCADE,
+    UNIQUE KEY unique_recipe_ingredient (recipe_id, ingredient_id),
+    INDEX idx_recipe (recipe_id),
+    INDEX idx_ingredient (ingredient_id)
+);
+
+-- Saved Recipes table
+CREATE TABLE saved_recipes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    recipe_id INT NOT NULL,
+    notes TEXT,
+    saved_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE,
+    UNIQUE KEY unique_user_recipe (user_id, recipe_id)
+);
+
+-- Nutrition Info table
+CREATE TABLE nutrition_info (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    recipe_id INT UNIQUE NOT NULL,
+    calories DECIMAL(10,2),
+    protein DECIMAL(10,2),
+    carbs DECIMAL(10,2),
+    fat DECIMAL(10,2),
+    fiber DECIMAL(10,2),
+    sugar DECIMAL(10,2),
+    sodium DECIMAL(10,2),
+    cholesterol DECIMAL(10,2),
+    vitamin_a DECIMAL(10,2),
+    vitamin_c DECIMAL(10,2),
+    calcium DECIMAL(10,2),
+    iron DECIMAL(10,2),
+    serving_size VARCHAR(50),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE
+);
+
+-- Ratings table
+CREATE TABLE ratings (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    recipe_id INT NOT NULL,
+    rating DECIMAL(2,1) NOT NULL CHECK (rating >= 0 AND rating <= 5),
+    review TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE,
+    UNIQUE KEY unique_user_recipe_rating (user_id, recipe_id)
+);
+
+-- =====================================================
+-- MEAL PLANNING TABLES
+-- =====================================================
+
+-- Meal Plans table
+CREATE TABLE meal_plans (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    plan_name VARCHAR(100) NOT NULL,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_user_dates (user_id, start_date, end_date)
+);
+
+-- Meal Plan Recipes table
+CREATE TABLE meal_plan_recipes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    meal_plan_id INT NOT NULL,
+    recipe_id INT NOT NULL,
+    planned_date DATE NOT NULL,
+    meal_type ENUM('breakfast', 'lunch', 'dinner', 'snack') NOT NULL,
+    servings INT DEFAULT 1,
+    completed BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (meal_plan_id) REFERENCES meal_plans(id) ON DELETE CASCADE,
+    FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE,
+    INDEX idx_planned_date (planned_date),
+    INDEX idx_meal_type (meal_type)
+);
+
+-- =====================================================
+-- SHOPPING TABLES
+-- =====================================================
+
+-- Shopping Lists table
+CREATE TABLE shopping_lists (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    list_name VARCHAR(100) NOT NULL,
+    completed BOOLEAN DEFAULT FALSE,
+    completed_at TIMESTAMP NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Shopping List Items table
+CREATE TABLE shopping_list_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    shopping_list_id INT NOT NULL,
+    ingredient_id INT NOT NULL,
+    quantity DECIMAL(10,2),
+    unit VARCHAR(20),
+    notes VARCHAR(255),
+    purchased BOOLEAN DEFAULT FALSE,
+    FOREIGN KEY (shopping_list_id) REFERENCES shopping_lists(id) ON DELETE CASCADE,
+    FOREIGN KEY (ingredient_id) REFERENCES ingredients(id) ON DELETE CASCADE
+);
+
+-- =====================================================
+-- SOCIAL FEATURES TABLES
+-- =====================================================
+
+-- User Follows / Friends System
+CREATE TABLE user_follows (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    follower_id INT NOT NULL,
+    following_id INT NOT NULL,
+    status ENUM('pending', 'accepted', 'rejected', 'blocked') DEFAULT 'pending',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (follower_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (following_id) REFERENCES users(id) ON DELETE CASCADE,
+    UNIQUE KEY unique_follow (follower_id, following_id),
+    INDEX idx_follower (follower_id),
+    INDEX idx_following (following_id)
+);
+
+-- User Activity Feed
+CREATE TABLE user_activities (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    activity_type ENUM('like', 'comment', 'save', 'follow', 'create_recipe', 'share', 'friend_request') NOT NULL,
+    reference_id INT,
+    reference_type VARCHAR(50),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_user (user_id),
+    INDEX idx_created (created_at)
+);
+
+-- Recipe Likes
+CREATE TABLE recipe_likes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    recipe_id INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE,
+    UNIQUE KEY unique_like (user_id, recipe_id),
+    INDEX idx_recipe (recipe_id)
+);
+
+-- Recipe Comments
+CREATE TABLE recipe_comments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    recipe_id INT NOT NULL,
+    comment TEXT NOT NULL,
+    parent_id INT DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE,
+    FOREIGN KEY (parent_id) REFERENCES recipe_comments(id) ON DELETE CASCADE,
+    INDEX idx_recipe (recipe_id),
+    INDEX idx_user (user_id),
+    INDEX idx_parent (parent_id)
+);
+
+-- Recipe Shares
+CREATE TABLE recipe_shares (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    recipe_id INT NOT NULL,
+    platform VARCHAR(50),
+    shared_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE,
+    INDEX idx_recipe (recipe_id),
+    INDEX idx_user (user_id)
+);
+
+-- =====================================================
+-- CHAT SYSTEM TABLES
+-- =====================================================
+
+-- Chat Messages
+CREATE TABLE chat_messages (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    sender_id INT NOT NULL,
+    receiver_id INT NOT NULL,
+    message TEXT NOT NULL,
+    is_read BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_conversation (sender_id, receiver_id),
+    INDEX idx_receiver_read (receiver_id, is_read),
+    INDEX idx_created (created_at)
+);
+
+-- User online status
+CREATE TABLE user_status (
+    user_id INT PRIMARY KEY,
+    is_online BOOLEAN DEFAULT FALSE,
+    last_seen TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- =====================================================
+-- HISTORY & LOGGING TABLES
+-- =====================================================
+
+-- User Ingredients History (for recipe generator)
+CREATE TABLE user_ingredients_history (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    ingredient_list TEXT NOT NULL,
+    servings INT DEFAULT 1,
+    search_type ENUM('manual', 'ai') DEFAULT 'manual',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_user (user_id),
+    INDEX idx_created (created_at)
+);
+
+-- Search History
+CREATE TABLE search_history (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    search_query VARCHAR(255) NOT NULL,
+    filters JSON,
+    results_count INT,
+    searched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_user_searches (user_id, searched_at)
+);
+
+-- User Sessions
+CREATE TABLE user_sessions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    session_token VARCHAR(255) UNIQUE NOT NULL,
+    ip_address VARCHAR(45),
+    user_agent TEXT,
+    last_activity TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_last_activity (last_activity)
+);
+
+-- Deletion Requests
+CREATE TABLE deletion_requests (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    requested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    processed_at TIMESTAMP NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- =====================================================
+-- SAMPLE DATA (NO USERS INSERTED)
+-- =====================================================
+
+-- Insert categories
+INSERT INTO categories (name, description, icon) VALUES
+('Breakfast', 'Start your day right with these morning favorites', 'fa-bread-slice'),
+('Lunch', 'Midday meals to keep you going', 'fa-hamburger'),
+('Dinner', 'Evening meals for the whole family', 'fa-drumstick-bite'),
+('Dessert', 'Sweet treats to satisfy your cravings', 'fa-ice-cream'),
+('Vegetarian', 'Meat-free options for vegetarians', 'fa-carrot'),
+('Vegan', 'Plant-based recipes without animal products', 'fa-leaf'),
+('Quick & Easy', 'Ready in 30 minutes or less', 'fa-clock'),
+('Healthy', 'Nutritious and wholesome meals', 'fa-heart'),
+('Appetizer', 'Starters and small bites', 'fa-utensils'),
+('Soup', 'Warm and comforting soups', 'fa-mug-hot');
+
+-- Insert ingredients
+INSERT INTO ingredients (name, category, unit_type) VALUES
+('Chicken Breast', 'Meat', 'weight'),
+('Chicken Thigh', 'Meat', 'weight'),
+('Ground Beef', 'Meat', 'weight'),
+('Pork Chop', 'Meat', 'count'),
+('Bacon', 'Meat', 'weight'),
+('Salmon', 'Seafood', 'weight'),
+('Shrimp', 'Seafood', 'weight'),
+('Tuna', 'Seafood', 'count'),
+('Eggs', 'Dairy', 'count'),
+('Milk', 'Dairy', 'volume'),
+('Butter', 'Dairy', 'weight'),
+('Cheddar Cheese', 'Dairy', 'weight'),
+('Parmesan Cheese', 'Dairy', 'weight'),
+('Mozzarella Cheese', 'Dairy', 'weight'),
+('Cream Cheese', 'Dairy', 'weight'),
+('Yogurt', 'Dairy', 'volume'),
+('Sour Cream', 'Dairy', 'volume'),
+('Heavy Cream', 'Dairy', 'volume'),
+('Garlic', 'Vegetable', 'count'),
+('Onion', 'Vegetable', 'count'),
+('Tomato', 'Vegetable', 'count'),
+('Potato', 'Vegetable', 'count'),
+('Carrot', 'Vegetable', 'count'),
+('Broccoli', 'Vegetable', 'weight'),
+('Cauliflower', 'Vegetable', 'weight'),
+('Spinach', 'Vegetable', 'weight'),
+('Lettuce', 'Vegetable', 'count'),
+('Cucumber', 'Vegetable', 'count'),
+('Bell Pepper', 'Vegetable', 'count'),
+('Mushroom', 'Vegetable', 'weight'),
+('Zucchini', 'Vegetable', 'count'),
+('Celery', 'Vegetable', 'count'),
+('Corn', 'Vegetable', 'count'),
+('Peas', 'Vegetable', 'weight'),
+('Green Beans', 'Vegetable', 'weight'),
+('Rice', 'Grain', 'weight'),
+('Pasta', 'Grain', 'weight'),
+('Quinoa', 'Grain', 'weight'),
+('Oats', 'Grain', 'weight'),
+('Bread', 'Bakery', 'count'),
+('Flour', 'Baking', 'weight'),
+('Sugar', 'Baking', 'weight'),
+('Brown Sugar', 'Baking', 'weight'),
+('Baking Powder', 'Baking', 'weight'),
+('Baking Soda', 'Baking', 'weight'),
+('Salt', 'Spice', 'weight'),
+('Black Pepper', 'Spice', 'weight'),
+('Olive Oil', 'Oil', 'volume'),
+('Vegetable Oil', 'Oil', 'volume'),
+('Soy Sauce', 'Condiment', 'volume'),
+('Ketchup', 'Condiment', 'volume'),
+('Mustard', 'Condiment', 'volume'),
+('Mayonnaise', 'Condiment', 'volume'),
+('Honey', 'Sweetener', 'volume'),
+('Lemon', 'Fruit', 'count'),
+('Lime', 'Fruit', 'count'),
+('Apple', 'Fruit', 'count'),
+('Banana', 'Fruit', 'count'),
+('Strawberry', 'Fruit', 'weight'),
+('Blueberry', 'Fruit', 'weight');
+
+-- =====================================================
+-- ADDITIONAL INDEXES FOR PERFORMANCE
+-- =====================================================
+
+-- Recipe indexes
+CREATE INDEX idx_recipes_author ON recipes(author_id);
+CREATE INDEX idx_recipes_category ON recipes(category_id);
+CREATE INDEX idx_recipes_created ON recipes(created_at);
+CREATE INDEX idx_recipes_difficulty ON recipes(difficulty);
+
+-- Saved recipes indexes
+CREATE INDEX idx_saved_user ON saved_recipes(user_id);
+CREATE INDEX idx_saved_recipe ON saved_recipes(recipe_id);
+
+-- Ratings indexes
+CREATE INDEX idx_ratings_recipe ON ratings(recipe_id);
+CREATE INDEX idx_ratings_user ON ratings(user_id);
+
+-- Shopping indexes
+CREATE INDEX idx_shopping_user ON shopping_lists(user_id);
+CREATE INDEX idx_shopping_items_list ON shopping_list_items(shopping_list_id);
+CREATE INDEX idx_shopping_items_ingredient ON shopping_list_items(ingredient_id);
+
+-- Social indexes
+CREATE INDEX idx_follows_follower ON user_follows(follower_id);
+CREATE INDEX idx_follows_following ON user_follows(following_id);
+CREATE INDEX idx_activities_user ON user_activities(user_id);
+CREATE INDEX idx_likes_recipe ON recipe_likes(recipe_id);
+CREATE INDEX idx_comments_recipe ON recipe_comments(recipe_id);
+CREATE INDEX idx_chat_sender ON chat_messages(sender_id);
+CREATE INDEX idx_chat_receiver ON chat_messages(receiver_id);
+
+-- =====================================================
+-- VIEWS FOR COMMON QUERIES
+-- =====================================================
+
+-- View for recipe details with author info
+CREATE VIEW recipe_details AS
+SELECT 
+    r.*,
+    c.name as category_name,
+    u.username as author_name,
+    u.avatar_url as author_avatar,
+    (SELECT COUNT(*) FROM saved_recipes WHERE recipe_id = r.id) as saved_count,
+    (SELECT COUNT(*) FROM ratings WHERE recipe_id = r.id) as rating_count,
+    (SELECT AVG(rating) FROM ratings WHERE recipe_id = r.id) as avg_rating
+FROM recipes r
+LEFT JOIN categories c ON r.category_id = c.id
+LEFT JOIN users u ON r.author_id = u.id
+WHERE r.is_public = 1;
+
+-- View for user stats
+CREATE VIEW user_stats AS
+SELECT 
+    u.id,
+    u.username,
+    u.full_name,
+    u.avatar_url,
+    (SELECT COUNT(*) FROM recipes WHERE author_id = u.id) as recipe_count,
+    (SELECT COUNT(*) FROM saved_recipes WHERE user_id = u.id) as saved_count,
+    (SELECT COUNT(*) FROM ratings WHERE user_id = u.id) as rating_count,
+    (SELECT COUNT(*) FROM user_follows WHERE following_id = u.id AND status = 'accepted') as followers_count,
+    (SELECT COUNT(*) FROM user_follows WHERE follower_id = u.id AND status = 'accepted') as following_count
+FROM users u;

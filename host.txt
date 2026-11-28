@@ -1,0 +1,64 @@
+Option 1: Access via Local Network (Same WiFi)
+Step 1: Find your computer's IP address
+On Windows:
+
+Open Command Prompt (cmd)
+
+Type: ipconfig
+
+Look for IPv4 Address (e.g., 192.168.1.100)
+
+On Mac/Linux:
+
+Open Terminal
+
+Type: ifconfig or ip addr
+
+Look for inet address (e.g., 192.168.1.100)
+
+
+
+
+Step 2: Configure XAMPP/Apache to accept network connections
+For XAMPP:
+
+Open C:\xampp\apache\conf\httpd.conf
+
+Find: Listen 80
+
+Make sure it's set to: Listen 0.0.0.0:80
+
+Find: ServerName localhost:80
+
+Change to: ServerName 0.0.0.0:80
+
+Save and restart Apache
+
+
+
+
+Step 3: Allow firewall access
+Windows Firewall:
+
+Open Windows Defender Firewall
+
+Click "Allow an app or feature through Windows Defender Firewall"
+
+Click "Change settings"
+
+Find "Apache HTTP Server" or "XAMPP"
+
+Check both "Private" and "Public"
+
+If not listed, click "Allow another app" and browse to C:\xampp\apache\bin\httpd.exe
+
+
+
+
+Step 4: Access from your phone
+Connect your phone to the same WiFi network as your computer
+
+Open browser on your phone
+
+Enter: http://192.168.1.100/asdfgh/ (replace with your computer's IP)
+
